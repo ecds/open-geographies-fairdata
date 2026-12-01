@@ -353,6 +353,11 @@ module OpenGeographies
       # featured_media). The name is not singularized, since ActiveSupport
       # turns "media" into "medium". Any relationship can carry such a field,
       # so this is not tied to the canonical names.
+      #
+      # More than one related record can have the box checked (14 places in
+      # Georgia Coast Atlas have two featured photographs). The lowest
+      # relationship order wins, then the oldest link, so the same record is
+      # chosen on every rebuild.
       def featured
         featured_recs = {}
 
@@ -364,7 +369,9 @@ module OpenGeographies
 
         featureable_fields.each do |featured_field|
           project_model_relationship = ::CoreDataConnector::ProjectModelRelationship.find(featured_field.defineable_id)
-          rels = ::CoreDataConnector::Relationship.where(project_model_relationship:, primary_record: self)
+          rels = ::CoreDataConnector::Relationship
+            .where(project_model_relationship:, primary_record: self)
+            .order(:order, :id)
           featured_rel = rels.find { |rel| rel.user_defined[featured_field.uuid] }
           next if featured_rel.nil?
 

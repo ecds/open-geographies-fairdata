@@ -501,6 +501,26 @@ RSpec.describe(OpenGeographies::V1::Searchable) do
       expect(v1_place.featured[:featured_media]).to(include(name: 'Featured Photo'))
       expect(v1_place.search_data[:featured_media]).to(include(name: 'Featured Photo'))
     end
+
+    # Georgia Coast Atlas has places with two featured photographs. The pick
+    # must not depend on the order Postgres happens to return rows in.
+    it 'picks the lowest-ordered link when more than one is featured, then the oldest' do
+      media_model = create(:place_model, project:, model_class: 'CoreDataConnector::MediaContent')
+      rel = create(:project_model_relationship, primary_model: place_model, related_model: media_model, name: 'Media', multiple: true)
+      featured_udf = create(:user_defined_field, defineable: rel, column_name: 'Featured', data_type: 'Boolean', order: 0)
+
+      older = create(:media_content, project_model: media_model, name: 'Older')
+      newer = create(:media_content, project_model: media_model, name: 'Newer')
+      older_link = create(:relationship, project_model_relationship: rel, primary_record: place, related_record: older, user_defined: { featured_udf.uuid => true })
+      newer_link = create(:relationship, project_model_relationship: rel, primary_record: place, related_record: newer, user_defined: { featured_udf.uuid => true })
+
+      expect(v1_place.featured[:featured_media]).to(include(name: 'Older'))
+
+      newer_link.update!(order: 1)
+      older_link.update!(order: 2)
+
+      expect(v1_place.featured[:featured_media]).to(include(name: 'Newer'))
+    end
   end
 
   describe '#search_data' do

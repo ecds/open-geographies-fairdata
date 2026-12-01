@@ -171,6 +171,83 @@ bin/rubocop
 - **The test log rotates at 100 MB** to `spec/dummy/log/test.log.0`. Both
   are ignored by git; delete them whenever you like.
 
+## Deploying
+
+The engine runs inside FairData (`core-data-cloud`). When a deploy brings in
+a new version of this gem, check the three things below.
+
+### Migrations
+
+Run the host's migrations after the deploy, as for any other engine change.
+`create_open_geographies_index_rebuilds` adds the two tables that per-project
+index rebuilds use (`open_geographies_index_rebuilds` and
+`open_geographies_index_rebuild_changes`). Rebuilds fail without them.
+
+### Index layout: `OG_INDEX_LAYOUT`
+
+Each project can have its own search index. `OG_INDEX_LAYOUT` decides where
+the engine reads and writes. Set it on every web and worker process, with the
+same value everywhere:
+
+| Value | Reads from | Writes to |
+| --- | --- | --- |
+| `shared` (default) | the shared index | the shared index |
+| `both` | the shared index | the shared index, and the project's own index once it exists |
+| `per_project` | the project's index | the project's index only |
+
+An unknown value is treated as `shared`. Map layers aren't affected: they
+always use their own index, `open_geographies_v1_map_layers`.
+
+A project's index is an alias named after the project's id, not its name
+(projects can be renamed): `open_geographies_v1_project_<id>`, for example
+`open_geographies_v1_project_45`. The alias points to a physical index named
+`<alias>_<timestamp>`. A rebuild fills a new physical index while the old one
+keeps serving, then moves the alias in one step, so readers never see an empty
+or half-built index.
+
+**The renderer's Elasticsearch key must cover the new names.** A read-only
+key limited to `open_geographies_v1` can't read the per-project indexes.
+Grant it `open_geographies_v1*` instead.
+
+### Moving an existing site to per-project indexes
+
+From the host app, without downtime:
+
+1. Set `OG_INDEX_LAYOUT=both` and restart. Reads stay on the shared index;
+   writes also go to each project's index once it exists.
+2. `bin/rails og_indexes:build` builds every project's index
+   (`PROJECT_IDS=1,2` for some). It warns if the layout is still `shared`,
+   because writes made during the build would then miss the new indexes.
+3. `bin/rails og_indexes:report` should show an index for every project,
+   with document counts matching the shared index.
+4. Set `OG_INDEX_LAYOUT=per_project` and restart. Reads and writes move.
+5. Once every web and worker process runs `per_project`,
+   `bin/rails og_indexes:drop_shared CONFIRM=open_geographies_v1` deletes
+   the shared index. A process still on `shared` or `both` would create it
+   again on its next write.
+
+A new site with no shared index can start with `OG_INDEX_LAYOUT=per_project`
+and run `bin/rails og_indexes:build`.
+
+### `og_indexes` rake tasks
+
+- **`og_indexes:build`** builds or rebuilds each project's index and swaps
+  its alias. `PROJECT_IDS=1,2` limits it to those projects. Rebuilding one
+  project also drops fields its records no longer write. Prints documents,
+  fields and seconds per project.
+- **`og_indexes:report`** changes nothing. It prints the layout; what the
+  shared index holds; each project's index with its documents and fields
+  (and the shared index's count for that project); projects without an
+  index; indexes of deleted projects; rebuilds in progress or left by a
+  process that died; and physical indexes no alias points to.
+- **`og_indexes:drop_shared CONFIRM=open_geographies_v1`** deletes the
+  shared index. It refuses unless the layout is `per_project`, every project
+  has its own index, and no project's index holds fewer documents than the
+  shared index does for that project. Running it again does nothing.
+- **`og_indexes:drop_orphans`** lists the indexes of projects that no longer
+  exist (deleting a project removes its documents, not its index). Add
+  `CONFIRM=yes` to delete them.
+
 ## v1 API — example documents
 
 Illustrative `search_data` output for the v1 (canonical/OG-compliant) indexer -

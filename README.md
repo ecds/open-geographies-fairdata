@@ -92,11 +92,15 @@ If it doesn't, the `rbenv init` line isn't in your shell's startup file.
 
 ### Postgres and Elasticsearch
 
-Start the containers with the project's Docker Compose file:
+Start the containers with the project's Docker Compose file
+(`docker-compose.yml`, the same images CI uses), from the repository root:
 
 ```bash
 docker compose up -d
 ```
+
+`docker compose down` stops them and keeps their data; `docker compose down -v`
+also deletes it.
 
 The specs expect:
 

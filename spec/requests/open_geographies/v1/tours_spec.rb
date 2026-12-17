@@ -74,7 +74,8 @@ RSpec.describe('OpenGeographies::V1::Tours', type: :request) do
 
     get "/open_geographies/v1/#{project.name.parameterize}/tours/illustrated-tour"
     expect(response).to(have_http_status(:ok))
-    expect(response_json[:media].pluck(:name)).to(eq(['First Image', 'Second Image']))
+    # Featured media is listed first, whatever its order.
+    expect(response_json[:media].pluck(:name)).to(eq(['Second Image', 'First Image']))
     expect(response_json[:featured_media][:name]).to(eq('Second Image'))
   end
 end

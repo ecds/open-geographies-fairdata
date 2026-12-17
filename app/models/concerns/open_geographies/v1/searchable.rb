@@ -234,6 +234,10 @@ module OpenGeographies
       # promoted. A summary of a taxonomy term would include every other record
       # that shares the term.
       #
+      # Records are listed in the order set on the relationship, then oldest link
+      # first. Any marked as featured (see #featured) come before the rest, so
+      # a gallery that follows the list opens with the featured image.
+      #
       # `visited` holds the records already being serialized higher up the call
       # stack, and is passed through #summarize and #related. A
       # record already in it is skipped, which prevents a record from embedding
@@ -249,8 +253,10 @@ module OpenGeographies
           raw_key = rel.name.parameterize.underscore.to_sym
 
           if rel.multiple
-            records = ::CoreDataConnector::Relationship.where(project_model_relationship: rel, primary_record: self).order(:order)
+            records = ::CoreDataConnector::Relationship.where(project_model_relationship: rel, primary_record: self).order(:order, :id)
             next if records.empty?
+
+            records = featured_first(records, rel)
 
             # find_by and not find: a relationship row can outlive the record it
             # points to, and find would raise and fail this record's whole
@@ -366,7 +372,7 @@ module OpenGeographies
         relations = ::CoreDataConnector::ProjectModelRelationship.where(primary_model: project_model)
 
         featureable_fields = relations.flat_map do |rel|
-          rel.user_defined_fields.select { |ud| ud.column_name.downcase.include?('featured') && ud.data_type == 'Boolean' }
+          featured_fields(rel)
         end.compact
 
         featureable_fields.each do |featured_field|
@@ -472,6 +478,20 @@ module OpenGeographies
         end
       end
 
+      # The relationship's checkboxes that mark a related record as featured.
+      def featured_fields(rel)
+        rel.user_defined_fields.select { |ud| ud.column_name.downcase.include?('featured') && ud.data_type == 'Boolean' }
+      end
+
+      # The relationship rows with the featured ones moved to the front. Rows
+      # otherwise keep the order they came in.
+      def featured_first(rows, rel)
+        uuids = featured_fields(rel).map(&:uuid)
+        return rows if uuids.empty?
+
+        rows.partition { |row| uuids.any? { |uuid| row.user_defined&.dig(uuid) } }.flatten(1)
+      end
+
       def taxonomy_relationship?(rel)
         rel.related_model.model_class == 'CoreDataConnector::Taxonomy'
       end
@@ -483,9 +503,9 @@ module OpenGeographies
       #
       # `order` is optional: most relationships are never ordered and the
       # column is nil. In that case the key is left out and not written as
-      # `order: null`, so a client should not expect it to exist. #related
-      # sorts with `.order(:order)`, and Postgres puts nulls last, so ordered
-      # items come before unordered ones.
+      # `order: null`, so a client should not expect it to exist. Postgres puts
+      # nulls last, so #related lists ordered items before unordered ones. A
+      # featured item is listed first whatever its `order`.
       def with_relationship_order(value, pairs)
         value.each_with_index.map do |summary, i|
           order = pairs[i].first.order

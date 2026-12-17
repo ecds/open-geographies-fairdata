@@ -557,6 +557,52 @@ RSpec.describe(OpenGeographies::V1::Searchable) do
     end
   end
 
+  describe 'the order of featured records' do
+    let(:media_model) { create(:place_model, project:, model_class: 'CoreDataConnector::MediaContent') }
+    let(:media_rel) { create(:project_model_relationship, primary_model: place_model, related_model: media_model, name: 'Media', multiple: true) }
+    let(:featured_udf) { create(:user_defined_field, defineable: media_rel, column_name: 'featured', data_type: 'Boolean', order: 0) }
+
+    def add_photo(name, order: nil, featured: nil)
+      photo = create(:media_content, project_model: media_model, name:)
+      user_defined = featured.nil? ? {} : { featured_udf.uuid => featured }
+      create(:relationship, project_model_relationship: media_rel, primary_record: place, related_record: photo, order:, user_defined:)
+    end
+
+    def names(media)
+      media.map { |medium| medium[:name] }
+    end
+
+    it 'lists featured records first, and keeps the rest in order' do
+      add_photo('Second', order: 2, featured: false)
+      add_photo('Unordered')
+      add_photo('First', order: 1)
+      add_photo('Featured', order: 9, featured: true)
+
+      media = v1_place.search_data[:media]
+      expect(names(media)).to(eq(['Featured', 'First', 'Second', 'Unordered']))
+      expect(media.first[:order]).to(eq(9))
+      expect(v1_place.search_data[:featured_media][:name]).to(eq('Featured'))
+    end
+
+    it 'keeps the listed order when nothing is featured' do
+      add_photo('First', featured: false)
+      add_photo('Second')
+      expect(names(v1_place.related[:media])).to(eq(['First', 'Second']))
+    end
+
+    it "lists a stop's featured image first in its tour's document" do
+      tours_model = create(:place_model, project:, model_class: 'CoreDataConnector::Instance')
+      stops_rel = create(:project_model_relationship, primary_model: tours_model, related_model: place_model, name: 'Stops', multiple: true)
+      tour = create(:instance, project_model: tours_model, name: 'Coastal Churches')
+      create(:relationship, project_model_relationship: stops_rel, primary_record: tour, related_record: place)
+      add_photo('Plain')
+      add_photo('Featured', featured: true)
+
+      stop = OpenGeographies::V1::Instance.find(tour.id).search_data[:stops].first
+      expect(names(stop[:media])).to(eq(['Featured', 'Plain']))
+    end
+  end
+
   describe '#search_data' do
     it 'assembles envelope, UDFs, and relationships into one hash, protecting envelope keys from being overwritten' do
       # A relationship literally named "Name" would raw-key to :name, the same

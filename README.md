@@ -393,7 +393,9 @@ actual HRCGA production data has examples of today.
 Notes on what this demonstrates: `types` is a bare string array (taxonomy
 promotions are names only, for faceting); `contained_in_place` and
 `featured_media` are single objects; `media` and `map_layers` are arrays of
-depth-limited summaries. `identifiers` shows the `sameAs`-style shape built
+depth-limited summaries. Featured media is also first in `media`, so a gallery
+can show the array as it comes; this holds for the media of a tour's stops,
+which have no `featured_media` of their own. `identifiers` shows the `sameAs`-style shape built
 by `IDENTIFIER_URL_BUILDERS` - each authority's stored bare code (e.g. a
 GeoNames numeric ID) turned into its canonical public URL.
 

@@ -55,7 +55,7 @@ namespace :og_pmtiles do
     }
 
     opt_parser = OptionParser.new do |opts|
-      opts.banner = 'Usage: rake og_pmtiles:create -- --project-id ID [options]'
+      opts.banner = 'Usage: rake og_pmtiles:create -- --project-id=ID [--option=value ...]'
 
       opts.on('-p', '--project-id ID', String, 'Id of the atlas\'s project (required).') { |v| options[:project_id] = v }
       opts.on('-m', '--place-model NAME', String, 'Place-class project model name within that project (default: Places).') { |v| options[:place_model] = v }

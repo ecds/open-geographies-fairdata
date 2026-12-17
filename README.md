@@ -435,6 +435,14 @@ promotions too. The nested `media[0]` also shows one more level of expansion
 (its own `creator`) - and that creator is _just_ the flat envelope, with no
 further relationships, because depth capping stops recursion there.
 
+Captions and transcripts for audio and video are not copied into media
+documents. They are in the media's IIIF manifest (`manifest_url`), as
+`supplementing` annotations on the canvas whose body is a WebVTT file
+(`"format": "text/vtt"`, with `language` when known). IIIF viewers such as
+Clover show them as captions and a transcript alongside the player. The
+manifest is updated when a transcript is made, so it is always current, while
+a copy in the index would only change on the next reindex.
+
 ### Map Layer
 
 ```json
@@ -620,10 +628,19 @@ a label point, appears once per part, each with the same properties.
 ### Building
 
 ```bash
-bin/rails og_pmtiles:create -- --project-id 2
+bin/rails og_pmtiles:create -- --project-id=2
 ```
 
-Options can also be set as environment variables (`PROJECT_ID=2`, and so on).
+Join each option to its value with `=`. Rake reads a value after a space,
+such as the `2` in `--project-id 2`, as the name of another task and fails
+with `Unrecognized command "2"`.
+
+Options can also be set as environment variables, or as `NAME=value`
+arguments, which rake turns into environment variables:
+
+```bash
+bin/rails og_pmtiles:create PROJECT_ID=2 CLUSTER_DISTANCE=15
+```
 
 | Option | Variable | Default | |
 | --- | --- | --- | --- |

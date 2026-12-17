@@ -49,4 +49,32 @@ RSpec.describe('OpenGeographies::V1::Tours', type: :request) do
     get '/open_geographies/v1/some-project/tours/some-tour'
     expect(response).to(have_http_status(:not_found))
   end
+
+  it "returns the tour's own media and its featured media" do
+    project = create(:project)
+    media_model = create(:place_model, project:, model_class: 'CoreDataConnector::MediaContent')
+    tours_model = create(:place_model, project:, model_class: 'CoreDataConnector::Instance')
+    media_rel = create(:project_model_relationship, primary_model: tours_model, related_model: media_model, name: 'Media', multiple: true)
+    featured = create(:user_defined_field, defineable: media_rel, column_name: 'featured', data_type: 'Boolean')
+
+    tour = create(:instance, project_model: tours_model, name: 'Illustrated Tour')
+    second = create(:media_content, project_model: media_model, name: 'Second Image')
+    first = create(:media_content, project_model: media_model, name: 'First Image')
+    create(
+      :relationship,
+      project_model_relationship: media_rel,
+      primary_record: tour,
+      related_record: second,
+      order: 2,
+      user_defined: { featured.uuid => true },
+    )
+    create(:relationship, project_model_relationship: media_rel, primary_record: tour, related_record: first, order: 1)
+
+    OpenGeographies::V1::Instance.reindex(refresh: true)
+
+    get "/open_geographies/v1/#{project.name.parameterize}/tours/illustrated-tour"
+    expect(response).to(have_http_status(:ok))
+    expect(response_json[:media].pluck(:name)).to(eq(['First Image', 'Second Image']))
+    expect(response_json[:featured_media][:name]).to(eq('Second Image'))
+  end
 end

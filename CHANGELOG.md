@@ -5,6 +5,27 @@ All notable changes to this project are documented here. The format follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Until 1.0.0, a minor
 release may change the shape of v1 documents.
 
+## [Unreleased]
+
+### Added
+
+- The canonical template's Tours have a **Media** relationship, written as
+  `media`, for images of the tour as a whole. Its `featured` field writes
+  `featured_media`, as on Places. Template version 0.4.0.
+
+### Changed
+
+- The README says where to find captions and transcripts for audio and video:
+  in the media's IIIF manifest (`manifest_url`), as `supplementing`
+  annotations whose body is a WebVTT file. They are not copied into media
+  documents.
+
+### Fixed
+
+- The README's `og_pmtiles:create` example passed `--project-id 2` with a
+  space, which rake reads as a task named `2`. Options are now shown as
+  `--project-id=2`.
+
 ## [0.1.0] - 2026-11-23
 
 The first release. It indexes FairData (Core Data) records as Open Geographies
@@ -71,4 +92,5 @@ documents in Elasticsearch and serves them through a read-only API.
   organization object.
 - The `@context` URL does not resolve yet.
 
+[Unreleased]: https://github.com/ecds/open-geographies-fairdata/compare/v0.1.0...HEAD
 [0.1.0]: https://github.com/ecds/open-geographies-fairdata/releases/tag/v0.1.0

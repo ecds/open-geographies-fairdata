@@ -47,7 +47,7 @@ GIT
 PATH
   remote: .
   specs:
-    open_geographies_fairdata (0.1.0)
+    open_geographies_fairdata (0.2.0)
       aws-sdk-cloudfront (~> 1)
       aws-sdk-s3 (~> 1)
       elasticsearch (~> 8)
